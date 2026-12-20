@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head><title>MediaPipe Full Test</title></head>
+<body>
+<div id="status">Starting full MediaPipe test...</div>
+<video id="video" width="640" height="480" autoplay playsinline></video>
+<canvas id="canvas" width="640" height="480"></canvas>
+<script type="module">
+const status = document.getElementById('status');
+const video = document.getElementById('video');
+
+status.textContent = 'Requesting camera...';
+try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    video.srcObject = stream;
+    status.textContent = 'Camera opened, waiting for video frame...';
+    
+    video.onloadedmetadata = async () => {
+        status.textContent = 'Video loaded, creating HandLandmarker...';
+        try {
+            const { HandLandmarker, FilesetResolver } = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+            
+            const vision = await FilesetResolver.forVisionTasks(
+                "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+            
+            const landmarker = await HandLandmarker.createFromOptions(vision, {
+                baseOptions: {
+                    modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+                    delegate: "GPU"
+                },
+                runningMode: "VIDEO",
+                numHands: 2
+            });
+            
+            status.textContent = 'HandLandmarker created successfully! Testing detection...';
+            
+            const results = landmarker.detectForVideo(video, performance.now());
+            status.textContent = 'Detection complete! Hands found: ' + (results.landmarks ? results.landmarks.length : 0);
+            landmarker.close();
+        } catch(e) {
+            status.textContent = 'Error: ' + e.name + ' - ' + e.message;
+            console.error('Error:', e);
+        }
+    };
+} catch(e) {
+    status.textContent = 'Camera error: ' + e.name + ' - ' + e.message;
+    console.error('Camera error:', e);
+}
+</script>
+</body>
+</html>

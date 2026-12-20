@@ -73,6 +73,13 @@ Hand tracking by [Google MediaPipe](https://developers.google.com/mediapipe) (Ap
 
 barehands improves continuously, and gesture fixes ship often. To update on macOS, double-click the `Update` icon setup left on your Desktop, or run `./update.sh` in this folder. On Windows, or any time, say **"pull the latest barehands and tell me what changed"** to your agent — it does the same job. Your config, your notes, and your media stay untouched: they live outside the tracked files. Installed through fullstack-agent? `./fullstack-agent/update.sh` (macOS) updates every piece at once and prints what changed.
 
+## NexusAssistant
+
+**NexusAssistant** is an integrated hand-tracked AI assistant built on barehands. It brings an AI assistant to life through a natural interface: floating glass cards, 3D model manipulation, and gesture control — all running locally with no cloud required.
+
+- [NexusAssistant repo](https://github.com/bryanwills/nexus/tree/main/NexusAssistant) — the full app with AI backend
+- Works with any AI assistant that can write files or curl localhost
+
 ## The rest of it
 
 A board is better with an agent behind it. Give it a voice and you can talk while you move things around, and a memory vault turns the notes orb into your agent's actual brain instead of a folder of files.
