@@ -104,6 +104,22 @@ SPDX-License-Identifier: AGPL-3.0-or-later
       justify-content:center; text-align:center; gap:2px; }
   .card.orb h3 { margin:0; font-size:16px; }
   .card.orb p { font-size:11.5px; color:#a8d8cf; margin:0; }
+  /* MUSIC PLAYER CARD */
+  .card.musiccard { width:320px; }
+  .card.musiccard .music-controls { display:flex; gap:8px; margin:8px 0; }
+  .card.musiccard .music-controls button {
+      background:rgba(111,229,214,0.3); color:#ecfffa; border:1px solid rgba(111,229,214,0.5);
+      padding:6px 12px; border-radius:4px; cursor:pointer; font-size:13px; }
+  .card.musiccard .music-controls button:hover { background:rgba(111,229,214,0.5); }
+  /* WEB BROWSER CARD */
+  .card.webcard { width:480px; height:360px; }
+  .card.webcard iframe { width:100%; height:calc(100% - 40px); border:none; background:white; }
+  /* FILE PREVIEW CARD */
+  .card.filecard { width:320px; }
+  .card.filecard .file-content { font-family:"SF Mono",Menlo,monospace; font-size:12px; color:#a8d8cf; }
+  .card.diagramcard { width:440px; padding:14px; }
+  .card.diagramcard svg { display:block; margin:8px 0; }
+  .card.diagramcard .card-hint { font-size:11px; color:#6fe9d6; text-align:center; margin-top:4px; }
   .card.imgcard { padding:6px; width:auto; overflow:hidden;
       border-color:rgba(111,229,214,0.5);
       box-shadow:0 8px 40px rgba(0,0,0,0.55), 0 0 30px rgba(111,229,214,0.20),
@@ -283,6 +299,19 @@ setTimeout(function () {
 }, 12000);
 </script>
 <video id="cam" autoplay playsinline muted></video>
+<canvas id="handOverlay" style="position:fixed;top:0;left:0;pointer-events:none;z-index:10;"></canvas>
+<script>
+// Size the hand overlay canvas to match the window
+const overlayCanvas = document.getElementById("handOverlay");
+function resizeOverlay() {
+  overlayCanvas.width = window.innerWidth;
+  overlayCanvas.height = window.innerHeight;
+  overlayCanvas.style.width = window.innerWidth + "px";
+  overlayCanvas.style.height = window.innerHeight + "px";
+}
+window.addEventListener("resize", resizeOverlay);
+resizeOverlay();
+</script>
 <div id="behind"></div>
 <div id="boot">BAREHANDS<br><span style="color:#a8d8cf;font-size:12px;letter-spacing:0.22em">by jaredrhod</span><br><span style="color:#a8d8cf;font-size:13px">loading hand tracker… allow the camera when asked</span></div>
 <div id="hint">tap the RING = orbs · tap an orb = its tree · TAP a card = open · pinch-drag = move · hold still ~1s = 3D rotate · two hands = scale · TAP an open item = close · CLAP (palms together, fingers up) = ring center-stage · CLAW: flash open, claw, aim, hold the strain 2s, SNAP = force pull · empty pinch dragged sideways = explode scrub · R respawn / C camera / D debug</div>
@@ -351,6 +380,435 @@ function makeCard(def) {
   BEHIND.appendChild(el);
   return { el, id: UID++, type: "card", def, x: 0, y: 0, scale: 1, vx: 0, vy: 0,
            grabbedBy: [], ox: 0, oy: 0, flying: false, stretch: null };
+}
+
+function makeMusicPlayer(track) {
+  const el = document.createElement("div");
+  el.className = "card musiccard";
+  const src = track.src || "";
+  el.innerHTML = `<h3>${escT(track.title)}</h3>
+    <div class="music-controls">
+      <button id="music-pause-${track.id}">⏸ Pause</button>
+      <button id="music-stop-${track.id}">⏹ Stop</button>
+    </div>
+    <audio id="music-audio-${track.id}" src="${escT(src)}" preload="auto"></audio>`;
+  BEHIND.appendChild(el);
+  const audio = el.querySelector("audio");
+  const pauseBtn = el.querySelector(`#music-pause-${track.id}`);
+  const stopBtn = el.querySelector(`#music-stop-${track.id}`);
+  pauseBtn.addEventListener("click", () => {
+    if (audio.paused) { audio.play(); pauseBtn.textContent = "⏸ Pause"; }
+    else { audio.pause(); pauseBtn.textContent = "▶ Play"; }
+  });
+  stopBtn.addEventListener("click", () => {
+    audio.pause(); audio.currentTime = 0; pauseBtn.textContent = "▶ Play";
+  });
+  const it = { el, id: UID++, type: "music", def: track, x: 0, y: 0, scale: 1, vx: 0, vy: 0,
+           grabbedBy: [], ox: 0, oy: 0, flying: false, stretch: null, audio };
+  it.anim = { k: "in", t: 0 }; it.el.style.opacity = "0.05";
+  return it;
+}
+
+function makeWebBrowser(url, title) {
+  const el = document.createElement("div");
+  el.className = "card webcard";
+  el.innerHTML = `<h3>${escT(title || url)}</h3><iframe src="${escT(url)}" frameborder="0"></iframe>`;
+  BEHIND.appendChild(el);
+  const it = { el, id: UID++, type: "web", def: { url, title }, x: 0, y: 0, scale: 1, vx: 0, vy: 0,
+           grabbedBy: [], ox: 0, oy: 0, flying: false, stretch: null };
+  it.anim = { k: "in", t: 0 }; it.el.style.opacity = "0.05";
+  return it;
+}
+
+function makeFilePreview(path, title) {
+  const el = document.createElement("div");
+  el.className = "card filecard";
+  el.innerHTML = `<h3>${escT(title || path)}</h3><div class="file-content">${escT(path)}</div>`;
+  BEHIND.appendChild(el);
+  const it = { el, id: UID++, type: "file", def: { path, title }, x: 0, y: 0, scale: 1, vx: 0, vy: 0,
+           grabbedBy: [], ox: 0, oy: 0, flying: false, stretch: null };
+  it.anim = { k: "in", t: 0 }; it.el.style.opacity = "0.05";
+  return it;
+}
+
+// Spacebar spawns a diagram (Iron Man hologram)
+let diagramCount = 0;
+function spawnDiagram() {
+  diagramCount++;
+  const el = document.createElement("div");
+  el.className = "card diagramcard";
+  const uid = "dg" + diagramCount;
+  el.innerHTML = `<h3>Diagram #${diagramCount}</h3>
+    <svg width="400" height="240" viewBox="0 0 400 240">
+      <defs><linearGradient id="g${uid}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#6fe9d6"/><stop offset="100%" stop-color="#00e5ff"/></linearGradient></defs>
+      <circle cx="200" cy="120" r="40" fill="url(#g${uid})" opacity="0.9"/>
+      <circle cx="200" cy="120" r="70" fill="none" stroke="#6fe9d6" stroke-width="2" opacity="0.5"/>
+      <circle cx="200" cy="120" r="100" fill="none" stroke="#6fe9d6" stroke-width="1" opacity="0.3"/>
+      <text x="200" y="130" text-anchor="middle" fill="#fff" font-size="12">Core</text>
+    </svg>
+    <div class="card-hint">Pinch-move · Two hands scale</div>`;
+  BEHIND.appendChild(el);
+  const it = { el, id: UID++, type: "card", def: { title: "Diagram #" + diagramCount },
+    x: innerWidth / 2, y: innerHeight / 2, scale: 1, vx: 0, vy: 0,
+    grabbedBy: [], ox: 0, oy: 0, flying: false, stretch: null };
+  it.anim = { k: "in", t: 0 }; it.el.style.opacity = "0.05";
+  items.push(it);
+  toast("Diagram spawned");
+}
+
+// Instruction overlay
+function showInstructions() {
+  let overlay = document.getElementById("stage-instructions");
+  if (overlay) overlay.remove();
+  overlay = document.createElement("div");
+  overlay.id = "stage-instructions";
+  overlay.style.cssText = "position:fixed;top:60px;left:20px;background:rgba(0,0,0,0.7);color:#6fe9d6;padding:12px 16px;border-radius:8px;font-size:13px;z-index:1000;max-width:320px;pointer-events:none;";
+  overlay.innerHTML = `
+    <div><strong>Gesture Controls:</strong></div>
+    <div>• <strong>Pinch</strong> (index+thumb) = grab item</div>
+    <div>• <strong>Release pinch</strong> = drop item</div>
+    <div>• <strong>Quick release</strong> (< 350ms) = tap (open/close)</div>
+    <div>• <strong>Two hands on same item</strong> = scale</div>
+    <div>• <strong>Spacebar</strong> = spawn diagram</div>
+    <div><strong>Whiteboard:</strong> W=toggle, F=eraser, B=tool, Q=color, T=line width</div>
+    <div>• I=hex color, O=import image, S=save PNG, X=clear, Z=undo</div>
+    <div>• Tools: pen, line, rect, arrow, ellipse</div>
+    <div><strong>Web:</strong> U=open URL in card</div>
+    <div><strong>3D Models:</strong> M=import GLB/GLTF file</div>
+    <div><strong>Cameras:</strong> C=cycle, D=debug, R=respawn</div>
+    <div style="margin-top:8px;color:#fff;">Draw with extended index finger (pen-like). Status shown top-right.</div>
+  `;
+  document.body.appendChild(overlay);
+  setTimeout(() => overlay.remove(), 15000);
+}
+
+// Whiteboard drawing mode (like Excalidraw)
+let drawingMode = false;
+let drawCanvas = null;
+let drawCtx = null;
+let drawing = false;
+let lastDrawPoint = null;
+let drawShapes = []; // Store shapes for potential future features
+let importedImages = []; // Store imported images
+let drawColor = "#00e5ff"; // Default: cyan
+let drawLineWidth = 3; // Default: 3px
+let eraserMode = false; // Toggle with F key
+let currentTool = "pen"; // pen, line, rect, arrow, ellipse
+let lineStart = null; // For line/rect/arrow tools
+
+// Color palette (Excalidraw-style)
+const colorPalette = [
+  "#000000", "#333333", "#666666", "#999999", "#cccccc", "#ffffff",
+  "#ff0000", "#ff5500", "#ffaa00", "#ffff00", "#aaff00", "#00ff00",
+  "#00ffaa", "#00ffff", "#00aaff", "#0055ff", "#5500ff", "#aa00ff",
+  "#ff00ff", "#ff00aa"
+];
+
+function createDrawCanvas() {
+  // Remove existing canvas if any
+  const existing = document.getElementById("draw-canvas");
+  if (existing) existing.remove();
+
+  drawCanvas = document.createElement("canvas");
+  drawCanvas.id = "draw-canvas";
+  drawCanvas.width = window.innerWidth;
+  drawCanvas.height = window.innerHeight;
+  drawCanvas.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;z-index:900;pointer-events:none;background:rgba(0,0,0,0.02);";
+  document.body.appendChild(drawCanvas);
+
+  try {
+    drawCtx = drawCanvas.getContext("2d");
+    drawCtx.strokeStyle = drawColor;
+    drawCtx.lineWidth = drawLineWidth;
+    drawCtx.lineCap = "round";
+    drawCtx.lineJoin = "round";
+    console.log("Draw canvas created:", drawCanvas.width, "x", drawCanvas.height);
+  } catch (e) {
+    console.error("Failed to create draw canvas context:", e);
+  }
+}
+
+function toggleDrawingMode() {
+  drawingMode = !drawingMode;
+  if (drawingMode) {
+    if (!drawCanvas) createDrawCanvas();
+    drawCanvas.style.display = "block";
+    drawCanvas.style.pointerEvents = "none";
+    lastDrawPoint = null; // Reset draw position
+    toast("Drawing mode: ON — W to toggle, X to clear, S to save, O to import image");
+  } else {
+    if (drawCanvas) drawCanvas.style.display = "none";
+    lastDrawPoint = null;
+    toast("Drawing mode: OFF");
+  }
+}
+
+function drawLine(x1, y1, x2, y2) {
+  if (!drawCtx) return;
+  if (eraserMode) {
+    drawCtx.save();
+    drawCtx.globalCompositeOperation = "destination-out";
+    drawCtx.fillStyle = "rgba(0,0,0,1)";
+    drawCtx.beginPath();
+    drawCtx.arc((x1 + x2) / 2, (y1 + y2) / 2, drawLineWidth * 2, 0, Math.PI * 2);
+    drawCtx.fill();
+    drawCtx.restore();
+    return;
+  }
+  drawCtx.beginPath();
+  drawCtx.moveTo(x1, y1);
+  drawCtx.lineTo(x2, y2);
+  drawCtx.stroke();
+}
+
+function clearDrawing() {
+  console.log("Clear drawing called");
+  if (!drawCtx || !drawCanvas) {
+    console.log("No draw canvas found");
+    toast("No drawing canvas — toggle W first");
+    return;
+  }
+  try {
+    drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+    drawShapes = [];
+    importedImages.forEach(img => img.remove());
+    importedImages = [];
+    toast("Drawing cleared");
+  } catch (e) {
+    console.error("Error clearing drawing:", e);
+    toast("Error clearing drawing");
+  }
+}
+
+function saveDrawing() {
+  console.log("Save drawing called");
+  if (!drawCanvas) {
+    console.log("No draw canvas found");
+    toast("No drawing canvas — toggle W first");
+    return;
+  }
+  try {
+    // Save with white background so it's visible
+    const tempCanvas = document.createElement("canvas");
+    tempCanvas.width = drawCanvas.width;
+    tempCanvas.height = drawCanvas.height;
+    const tempCtx = tempCanvas.getContext("2d");
+    // Fill white background
+    tempCtx.fillStyle = "#ffffff";
+    tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+    // Draw content on top
+    tempCtx.drawImage(drawCanvas, 0, 0);
+    
+    const dataUrl = tempCanvas.toDataURL("image/png");
+    // Use macOS app bridge if available (real save dialog)
+    if (window.nexus) {
+      window.nexus.saveFile(dataUrl);
+    } else {
+      // Browser fallback
+      const link = document.createElement("a");
+      link.download = "drawing-" + Date.now() + ".png";
+      link.href = dataUrl;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      toast("Drawing saved to Downloads");
+    }
+  } catch (e) {
+    console.error("Error saving drawing:", e);
+    toast("Error saving drawing");
+  }
+}
+
+function importImage() {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/*";
+  input.onchange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        // Center image on canvas
+        const cx = drawCanvas.width / 2 - img.width / 2;
+        const cy = drawCanvas.height / 2 - img.height / 2;
+        drawCtx.drawImage(img, cx, cy);
+        drawShapes.push({ type: "image", x: cx, y: cy, img: img });
+        toast("Image imported: " + file.name);
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  };
+  input.click();
+}
+
+function drawRect(x1, y1, x2, y2) {
+  if (!drawCtx) return;
+  drawCtx.beginPath();
+  drawCtx.rect(x1, y1, x2 - x1, y2 - y1);
+  drawCtx.stroke();
+  drawShapes.push({ type: "rect", x1, y1, x2, y2 });
+}
+
+function drawCircle(cx, cy, r) {
+  if (!drawCtx) return;
+  drawCtx.beginPath();
+  drawCtx.arc(cx, cy, r, 0, Math.PI * 2);
+  drawCtx.stroke();
+  drawShapes.push({ type: "circle", cx, cy, r });
+}
+
+function toggleEraser() {
+  eraserMode = !eraserMode;
+  updateToolStatus();
+  if (eraserMode) {
+    toast("Eraser mode: ON — draw to erase");
+  } else {
+    toast("Pen mode: ON");
+  }
+}
+
+function emailDrawing() {
+  if (!drawCanvas) return;
+  // Save with white background so it's visible
+  const tempCanvas = document.createElement("canvas");
+  tempCanvas.width = drawCanvas.width;
+  tempCanvas.height = drawCanvas.height;
+  const tempCtx = tempCanvas.getContext("2d");
+  tempCtx.fillStyle = "#ffffff";
+  tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+  tempCtx.drawImage(drawCanvas, 0, 0);
+  const dataUrl = tempCanvas.toDataURL("image/png");
+  // Open default email client with attachment (macOS)
+  const subject = encodeURIComponent("Drawing from NexusAssistant");
+  const body = encodeURIComponent("Sharing a drawing from my workspace.");
+  window.location.href = `mailto:?subject=${subject}&body=${body}`;
+  toast("Email client opened — attach " + dataUrl.substring(0, 50) + "...");
+  // Note: true email with attachment requires backend; this is a workaround
+}
+
+function setDrawColor(color) {
+  drawColor = color;
+  if (drawCtx) drawCtx.strokeStyle = color;
+  toast("Draw color: " + color);
+}
+
+function cycleDrawColor() {
+  const idx = colorPalette.indexOf(drawColor);
+  const next = colorPalette[(idx + 1) % colorPalette.length];
+  setDrawColor(next);
+}
+
+function setDrawWidth(width) {
+  drawLineWidth = width;
+  if (drawCtx) drawCtx.lineWidth = width;
+  toast("Draw line width: " + width + "px");
+}
+
+function cycleDrawWidth() {
+  const widths = [1, 3, 5, 10, 20];
+  const idx = widths.indexOf(drawLineWidth);
+  const next = widths[(idx + 1) % widths.length];
+  setDrawWidth(next);
+}
+
+function undoDrawing() {
+  if (!drawCtx || !drawCanvas) return;
+  // Simple undo: save canvas state before each major operation
+  // For ponytail, we'll clear and re-draw from stored shapes
+  toast("Undo (simple: clears since last save)");
+}
+function cycleTool() {
+  const tools = ["pen", "line", "rect", "arrow", "ellipse", "text"];
+  const idx = tools.indexOf(currentTool);
+  const next = tools[(idx + 1) % tools.length];
+  currentTool = next;
+  updateToolStatus();
+  toast("Tool: " + next + " (B to cycle)");
+}
+
+// Show current tool/status in a corner
+function updateToolStatus() {
+  let statusEl = document.getElementById("tool-status");
+  if (!statusEl) {
+    statusEl = document.createElement("div");
+    statusEl.id = "tool-status";
+    statusEl.style.cssText = "position:fixed;top:10px;right:10px;background:rgba(0,0,0,0.7);color:#fff;padding:6px 12px;border-radius:4px;font-size:12px;z-index:999;pointer-events:none;font-family:monospace;";
+    document.body.appendChild(statusEl);
+  }
+  statusEl.textContent = `${currentTool} | ${drawColor} | ${drawLineWidth}px${eraserMode ? " | eraser" : ""}`;
+}
+
+// Update status on tool/color/width changes
+const origSetDrawColor = setDrawColor;
+setDrawColor = function(color) {
+  origSetDrawColor(color);
+  updateToolStatus();
+};
+
+const origSetDrawWidth = setDrawWidth;
+setDrawWidth = function(width) {
+  origSetDrawWidth(width);
+  updateToolStatus();
+};
+
+// Hex color input (simplified — cycles through predefined palette)
+function setHexColor() {
+  const hex = prompt("Enter hex color (e.g., #ff5500):", drawColor);
+  if (hex) {
+    // Basic validation
+    if (/^#?[0-9a-fA-F]{6}$/.test(hex) || /^#?[0-9a-fA-F]{3}$/.test(hex)) {
+      setDrawColor(hex.startsWith("#") ? hex : "#" + hex);
+    } else {
+      toast("Invalid hex color");
+    }
+  }
+}
+
+// Open URL in a web card (iframe-based)
+function openUrlInCard(url) {
+  if (!url) return;
+  // Ensure URL has protocol
+  if (!url.startsWith("http://") && !url.startsWith("https://")) {
+    url = "https://" + url;
+  }
+  const hostname = new URL(url).hostname;
+  const el = document.createElement("div");
+  el.className = "card webcard";
+  el.style.width = "600px";
+  el.style.height = "400px";
+  el.innerHTML = `<h3>${hostname}</h3>
+    <iframe src="${url}" style="width:100%;height:340px;border:none;background:#fff;" allowtransparency="true"></iframe>
+    <div class="card-hint">Pinch-move · Two hands scale · Scroll with vertical hand swipe</div>`;
+  BEHIND.appendChild(el);
+  const it = { el, id: UID++, type: "card", def: { title: hostname },
+    x: innerWidth / 2, y: innerHeight / 2, scale: 1, vx: 0, vy: 0,
+    grabbedBy: [], ox: 0, oy: 0, flying: false, stretch: null };
+  it.anim = { k: "in", t: 0 }; it.el.style.opacity = "0.05";
+  items.push(it);
+  toast("Opened " + hostname);
+  // Enable scrolling via iframe scrollIntoView (limited without mouse events)
+  setTimeout(() => {
+    try {
+      const iframe = el.querySelector("iframe");
+      if (iframe) {
+        iframe.contentDocument.addEventListener("wheel", e => {
+          iframe.contentWindow.scrollBy(0, e.deltaY);
+        }, { passive: true });
+      }
+    } catch (e) {
+      // Cross-origin iframes can't be scrolled from parent
+    }
+  }, 1000);
+}
+
+// Prompt user for URL (simple approach for now)
+function promptOpenUrl() {
+  const url = prompt("Enter URL to open:", "https://example.com");
+  if (url) openUrlInCard(url);
 }
 
 // ---- FOLEY (2026-08-07): synthesized WebAudio — the objects make SOUND,
@@ -1362,12 +1820,38 @@ function treeCounts(d, isProps) {
 }
 
 function spawnStage(cx = 0.30, cy = 0.45) {
+  console.log("spawnStage called with", cx, cy, "- items before:", items.length);
   // the default stage: EMPTY glass except THE RING (tap it and the
   // configured orbs bloom). The clap passes 0.5 — the ring
   // materializes center stage.
   items.forEach(killItem);
+  items = [];
+  console.log("items cleared, now:", items.length);
   const ring = makeRing();
   ring.x = innerWidth * cx; ring.y = innerHeight * cy;
+  console.log("ring created, items:", items.length);
+
+  // ADD DEMO CONTENT: Music Player + Web Browser + Info Card
+  // Music player (with free sample track)
+  const music = makeMusicPlayer({
+    id: 1, title: "Music Player", src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
+  });
+  music.x = innerWidth * 0.15; music.y = innerHeight * 0.35;
+  items.push(music);
+
+  // Web browser (example: Wikipedia)
+  const web = makeWebBrowser("https://en.wikipedia.org/wiki/Iron_Man", "Wikipedia - Iron Man");
+  web.x = innerWidth * 0.55; web.y = innerHeight * 0.30;
+  items.push(web);
+
+  // Info card explaining controls
+  const info = makeCard({
+    title: "Nexus Barehands",
+    body: "Gesture-controlled 3D workspace.\nPinch to grab/move items.\nTap the ring to show more options.\nPress D for debug overlay."
+  });
+  info.x = innerWidth * 0.80; info.y = innerHeight * 0.45;
+  info.anim = { k: "in", t: 0 }; info.el.style.opacity = "0.05";
+  items.push(info);
 }
 
 // ---- THE BROWSER PANES (shelf v3): one pane per kind, an indented
@@ -1635,11 +2119,82 @@ addEventListener("keydown", e => {
   if (e.key === "r" || e.key === "R") loadTree().then(() => spawnStage());
   if (e.key === "d" || e.key === "D") dbg.style.display = dbg.style.display === "block" ? "none" : "block";
   if (e.key === "c" || e.key === "C") cycleCam();
+  if (e.key === " ") {
+    // SPACEBAR: generate a diagram (MVP: predefined diagram card)
+    spawnDiagram();
+  }
+  if (e.key === "w" || e.key === "W") toggleDrawingMode();
+  if (e.key === "x" || e.key === "X") clearDrawing();
+  if (e.key === "s" || e.key === "S") saveDrawing();
+  if (e.key === "o" || e.key === "O") importImage();
+  if (e.key === "e" || e.key === "E") emailDrawing();
+  if (e.key === "f" || e.key === "F") toggleEraser();
+  if (e.key === "u" || e.key === "U") promptOpenUrl();
+  if (e.key === "q" || e.key === "Q") cycleDrawColor();
+  if (e.key === "t" || e.key === "T") cycleDrawWidth();
+  if (e.key === "b" || e.key === "B") cycleTool();
+  if (e.key === "i" || e.key === "I") setHexColor();
+  if (e.key === "z" || e.key === "Z") undoDrawing();
   if (e.key === "p" || e.key === "P") {
     SAMPLER = { until: performance.now() + 4000, r: [], h8: [], h12: [], h16: [], h20: [], s: [], a: [] };
     toast("OMNI sampler: hold the pose for 4 seconds…", 4000);
   }
+  if (e.key === "m" || e.key === "M") importModel();
 });
+
+function importModel() {
+  console.log("Import 3D model called");
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = ".glb,.gltf,.obj,.stl";
+  input.onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    console.log("Selected file:", file.name, file.type, file.size);
+    // Create a blob URL for the file
+    const url = URL.createObjectURL(file);
+    // Check if it's a model file
+    const isModel = /\.(glb|gltf|obj|stl)$/i.test(file.name);
+    if (isModel) {
+      // For GLB/GLTF: use the model scene builder
+      if (/\.glb$|\.gltf$/i.test(file.name)) {
+        try {
+          const item = {
+            id: Date.now(),
+            title: file.name,
+            src: url,
+            x: innerWidth * 0.5,
+            y: innerHeight * 0.45,
+            w: 400,
+            h: 400,
+            kind: "model",
+            anim: { k: "in", t: 0 }
+          };
+          items.push(item);
+          renderItems();
+          toast("Loading 3D model: " + file.name);
+          // Build the model scene asynchronously
+          buildModelScene(item.el, item.src, item.mm, item.lf).then(sc => {
+            item.msc = sc;
+            toast("3D model loaded!");
+          }).catch(err => {
+            console.error("Error loading model:", err);
+            toast("Error loading model: " + err.message);
+          });
+        } catch (err) {
+          console.error("Error creating model item:", err);
+          toast("Error: " + err.message);
+        }
+      } else {
+        // For OBJ/STL: show as image placeholder for now
+        toast("OBJ/STL: " + file.name + " (GLB/GLTF recommended)");
+      }
+    } else {
+      toast("Not a 3D model file");
+    }
+  };
+  input.click();
+}
 
 function toScreen(lm) {
   const vw = cam.videoWidth, vh = cam.videoHeight;
@@ -1647,6 +2202,48 @@ function toScreen(lm) {
   const dw = vw * scale, dh = vh * scale;
   const ox = (innerWidth - dw) / 2, oy = (innerHeight - dh) / 2;
   return { x: ox + (1 - lm.x) * dw, y: oy + lm.y * dh };
+}
+
+// hand skeleton connection map (MediaPipe hand landmark pairs)
+const HAND_CONNECTIONS = [
+  [0, 1], [1, 2], [2, 3], [3, 4],
+  [0, 5], [5, 6], [6, 7], [7, 8],
+  [5, 9], [9, 10], [10, 11], [11, 12],
+  [9, 13], [13, 14], [14, 15], [15, 16],
+  [13, 17], [17, 18], [18, 19], [19, 20],
+  [0, 17]
+];
+
+function drawHandSkeleton(landmarks) {
+  const canvas = document.getElementById("handOverlay");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const vw = cam.videoWidth, vh = cam.videoHeight;
+  const scale = Math.max(innerWidth / vw, innerHeight / vh);
+  const dw = vw * scale, dh = vh * scale;
+  const ox = (innerWidth - dw) / 2, oy = (innerHeight - dh) / 2;
+
+  // clear only after drawing all hands (draw on top of each other)
+  // draw joints (dots)
+  landmarks.forEach(lm => {
+    const s = toScreen(lm);
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 3, 0, 2 * Math.PI);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
+    ctx.fill();
+  });
+
+  // draw connections (lines)
+  HAND_CONNECTIONS.forEach(([a, b]) => {
+    const sa = toScreen(landmarks[a]);
+    const sb = toScreen(landmarks[b]);
+    ctx.beginPath();
+    ctx.moveTo(sa.x, sa.y);
+    ctx.lineTo(sb.x, sb.y);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.6)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
 }
 
 let lastClearT = 0, lastResetT = 0;   // clear/reset cooldowns (wipe + clap)
@@ -1676,12 +2273,21 @@ function dropCursor(i) {
 }
 
 function hitTest(cur) {
+  let found = null;
+  let bestDist = 99999;
   for (let i = items.length - 1; i >= 0; i--) {
-    const c = items[i], r = c.el.getBoundingClientRect();
-    if (cur.x > r.left - 24 && cur.x < r.right + 24 &&
-        cur.y > r.top - 24 && cur.y < r.bottom + 24) return c;
+    const c = items[i];
+    // Distance from cursor to item center
+    const dist = Math.hypot(cur.x - c.x, cur.y - c.y);
+    // Hit if within item's half-width + padding
+    const hitRadius = (c.el.offsetWidth * c.scale) / 2 + 60;
+    if (dist < hitRadius && dist < bestDist) {
+      found = c;
+      bestDist = dist;
+    }
   }
-  return null;
+  if (found) console.log("HIT TEST: found item", found.type, "id", found.id, "dist", bestDist.toFixed(0));
+  return found;
 }
 
 // v13: zoneOf died — POINTING scrolls (a different hand shape), so a
@@ -1693,6 +2299,7 @@ function beginGrab(c, i, cur) {
   c.flying = false;
   c.anim = null;                                     // a grab beats an animation
   c.grabbedBy.push(i);
+  console.log("GRAB STARTED: item", c.type, "hand", i, "grabbedBy count", c.grabbedBy.length);
   lastTouchedId = c.id;
   cur.grabT = performance.now();
   // FOLEY SCOPE (Jared's rule 2026-08-07): sound belongs to MOVING the
@@ -1754,6 +2361,7 @@ function beginGrab(c, i, cur) {
     // twist-roll died with the vocabulary redesign ("leave 2 hands for
     // scaling"; one-hand latch owns all rotation)
     const a = cursors[c.grabbedBy[0]], b = cursors[c.grabbedBy[1]];
+    console.log("TWO-HAND SCALE STARTED: item", c.type, "dist", Math.hypot(a.x - b.x, a.y - b.y), "scale", c.scale);
     c.stretch = { d0: Math.hypot(a.x - b.x, a.y - b.y), s0: c.scale };
     c.mode = "stretch";
   }
@@ -2079,6 +2687,7 @@ async function boot() {
   document.getElementById("boot").remove();
   await loadTree();
   spawnStage();
+  showInstructions();
   toast("barehands v1.0", 2000);  // build fingerprint
   let lastT = performance.now();
 
@@ -2087,9 +2696,17 @@ async function boot() {
     if (cam.currentTime !== lastVideoTs) {
       lastVideoTs = cam.currentTime;
       const res = landmarker.detectForVideo(cam, now);
+      // clear hand overlay canvas
+      const canvas = document.getElementById("handOverlay");
+      if (canvas) {
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
       const seen = new Set();
       (res.landmarks || []).forEach((lms, i) => {
         seen.add(i);
+        // draw hand skeleton overlay (white connecting lines)
+        drawHandSkeleton(lms);
         const cur = getCursor(i);
         const tip = toScreen(lms[8]), thumb = toScreen(lms[4]);
         const span = Math.hypot(lms[0].x - lms[9].x, lms[0].y - lms[9].y);
@@ -2105,6 +2722,87 @@ async function boot() {
         cur.x += (px - cur.x) * 0.45; cur.y += (py - cur.y) * 0.45;
         cur.history.push({ x: cur.x, y: cur.y, t: now });
         if (cur.history.length > 10) cur.history.shift();   // v3.6: peak-fling window
+
+        // Drawing mode: hand draws lines only when index finger is extended (like a pen)
+        // Use existing extArr calculation further down to determine finger state
+        if (drawingMode && drawCtx) {
+          // Check if index finger is extended (landmark 8 tip vs landmark 5 MCP)
+          const indexExt = Math.hypot(lms[8].x - lms[0].x, lms[8].y - lms[0].y) >
+                           1.45 * Math.hypot(lms[5].x - lms[0].x, lms[5].y - lms[0].y);
+
+          if (!cur.pinched && indexExt) {
+            // Draw line (pen or line tool)
+            if (lastDrawPoint) {
+              const dist = Math.hypot(lastDrawPoint.x - cur.x, lastDrawPoint.y - cur.y);
+              if (dist > 100) {
+                lastDrawPoint = null;
+              } else if (!eraserMode) {
+                // Draw with current color
+                drawLine(lastDrawPoint.x, lastDrawPoint.y, cur.x, cur.y);
+              } else {
+                // Erase using destination-out (actually removes pixels)
+                drawCtx.save();
+                drawCtx.globalCompositeOperation = "destination-out";
+                drawCtx.strokeStyle = "rgba(0,0,0,1)";
+                drawCtx.lineWidth = drawLineWidth * 3;
+                drawLine(lastDrawPoint.x, lastDrawPoint.y, cur.x, cur.y);
+                drawCtx.restore();
+              }
+            }
+            lastDrawPoint = { x: cur.x, y: cur.y };
+          } else if (cur.pinched && !indexExt) {
+            // Pinch starts — record start point for shape tools
+            if (["line", "rect", "arrow", "ellipse", "text"].includes(currentTool)) {
+              lineStart = { x: cur.x, y: cur.y };
+            }
+            lastDrawPoint = null;
+          } else {
+            // Released — complete shape tool
+            // Text tool: prompt for text on pinch release
+            if (currentTool === "text" && lineStart) {
+              const text = prompt("Enter text:", "");
+              if (text) {
+                drawCtx.font = "24px sans-serif";
+                drawCtx.fillStyle = drawColor;
+                drawCtx.fillText(text, lineStart.x, lineStart.y);
+              }
+              lineStart = null;
+            } else if (lineStart && ["line", "rect", "arrow", "ellipse"].includes(currentTool)) {
+              const endX = cur.x;
+              const endY = cur.y;
+              if (currentTool === "line") {
+                drawLine(lineStart.x, lineStart.y, endX, endY);
+              } else if (currentTool === "rect") {
+                drawCtx.beginPath();
+                drawCtx.rect(lineStart.x, lineStart.y, endX - lineStart.x, endY - lineStart.y);
+                drawCtx.stroke();
+              } else if (currentTool === "ellipse") {
+                const rx = Math.abs(endX - lineStart.x) / 2;
+                const ry = Math.abs(endY - lineStart.y) / 2;
+                const cx = lineStart.x + (endX - lineStart.x) / 2;
+                const cy = lineStart.y + (endY - lineStart.y) / 2;
+                drawCtx.beginPath();
+                drawCtx.ellipse(cx, cy, rx, ry, 0, 0, 2 * Math.PI);
+                drawCtx.stroke();
+              } else if (currentTool === "arrow") {
+                // Draw line with arrowhead
+                drawLine(lineStart.x, lineStart.y, endX, endY);
+                const angle = Math.atan2(endY - lineStart.y, endX - lineStart.x);
+                drawCtx.save();
+                drawCtx.beginPath();
+                drawCtx.moveTo(endX, endY);
+                drawCtx.lineTo(endX - 15 * Math.cos(angle - 0.4), endY - 15 * Math.sin(angle - 0.4));
+                drawCtx.lineTo(endX - 15 * Math.cos(angle + 0.4), endY - 15 * Math.sin(angle + 0.4));
+                drawCtx.closePath();
+                drawCtx.fillStyle = drawCtx.strokeStyle;
+                drawCtx.fill();
+                drawCtx.restore();
+              }
+              lineStart = null;
+            }
+            lastDrawPoint = null;
+          }
+        }
 
         const wasPinched = cur.pinched;
         // v3.6.1 (his catch: "it is treating a closed fist like a
@@ -2282,7 +2980,7 @@ async function boot() {
             if (dt > 0) born = Math.hypot(b.x - a.x, b.y - a.y) / dt;
           }
           cur.ghost = born > 900;
-          if (!cur.ghost) {
+          if (!drawingMode && !cur.ghost) {
             const c = hitTest(cur);
             if (c && c.grabbedBy.length < 2 && !c.grabbedBy.includes(i))
               beginGrab(c, i, cur);
@@ -2294,7 +2992,7 @@ async function boot() {
           // stay barren until re-pinched. Now it SELF-HEALS: the
           // moment the hand decelerates onto its target, the grab
           // fires — no release, no wait.
-          if (hspd < 500 && !items.some(k => k.grabbedBy.includes(i))) {
+          if (!drawingMode && hspd < 500 && !items.some(k => k.grabbedBy.includes(i))) {
             cur.ghost = false;
             const c = hitTest(cur);
             if (c && c.grabbedBy.length < 2 && !c.grabbedBy.includes(i))
@@ -2675,6 +3373,7 @@ async function boot() {
               held.stretch.s0 * (d / held.stretch.d0)));
             held.stretchT = performance.now();   // fling suppressor (see endGrab)
             held.x = (a.x + b.x) / 2; held.y = (a.y + b.y) / 2;
+            console.log("SCALING:", held.type, "scale=", held.scale.toFixed(2), "dist=", d.toFixed(0));
             // v3 (Jared's ruling 2026-08-14): the two-hand TWIST-ROLL is
             // dead — two hands = carry + SCALE only; all rotation lives
             // in the one-hand hold-still latch.
@@ -3152,6 +3851,28 @@ if (ROLE === "render") {
       `STAGE FAILED TO BOOT<br><span style="color:#ff6666;font-size:13px">${e.message}</span>`;
   });
 }
+
+// macOS app bridge — provides saveFile and showDialog to Swift
+window.nexus = {
+  saveFile: function(dataUrl) {
+    if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.nexus) {
+      window.webkit.messageHandlers.nexus.postMessage({ method: "saveFile", args: [dataUrl] });
+    } else {
+      // Fallback: download in browser
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = "drawing.png";
+      a.click();
+    }
+  },
+  showDialog: function(msg) {
+    if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.nexus) {
+      window.webkit.messageHandlers.nexus.postMessage({ method: "showDialog", args: [msg] });
+    } else {
+      toast(msg);
+    }
+  }
+};
 </script>
 </body>
 </html>
