@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head><title>MediaPipe Load Test</title></head>
+<body>
+<div id="status">Loading MediaPipe...</div>
+<script type="module">
+const status = document.getElementById('status');
+try {
+    import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs')
+        .then(m => {
+            status.textContent = 'MediaPipe module loaded: ' + typeof m.HandLandmarker;
+            fetch('http://127.0.0.1:8794/api/log', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({msg: 'MediaPipe module loaded'})
+            });
+        })
+        .catch(e => {
+            status.textContent = 'MediaPipe module failed: ' + e.message;
+            console.error('MediaPipe module error:', e);
+            fetch('http://127.0.0.1:8794/api/log', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({msg: 'MediaPipe module failed: ' + e.message})
+            });
+        });
+} catch(e) {
+    status.textContent = 'Import failed: ' + e.message;
+}
+</script>
+</body>
+</html>
