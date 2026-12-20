@@ -1,0 +1,24 @@
+<html>
+<head>
+<title>MediaPipe Test</title>
+</head>
+<body>
+<h1>MediaPipe Test</h1>
+<div id="status">Loading...</div>
+<script type="module">
+const status = document.getElementById('status');
+try {
+    status.textContent = 'Importing MediaPipe...';
+    import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs")
+        .then(mp => {
+            status.textContent = 'MediaPipe imported. HandLandmarker: ' + (typeof mp.HandLandmarker) + ', FilesetResolver: ' + (typeof mp.FilesetResolver);
+        })
+        .catch(err => {
+            status.textContent = 'Import failed: ' + err;
+        });
+} catch (e) {
+    status.textContent = 'Error: ' + e;
+}
+</script>
+</body>
+</html>
